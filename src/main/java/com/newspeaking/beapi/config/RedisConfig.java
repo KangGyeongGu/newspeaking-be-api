@@ -1,5 +1,6 @@
 package com.newspeaking.beapi.config;
 
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
@@ -42,5 +43,20 @@ public class RedisConfig {
         template.setHashValueSerializer(valueSerializer);
 
         return template;
+    }
+
+    @Bean
+    public RedisConnectionFactory queueRedisConnectionFactory(
+            @Value("${QUEUE_REDIS_HOST}") String host,
+            @Value("${QUEUE_REDIS_PORT}") int port
+    ) {
+        return new LettuceConnectionFactory(new RedisStandaloneConfiguration(host, port));
+    }
+
+    @Bean
+    public StringRedisTemplate queueStringRedisTemplate(
+            @Qualifier("queueRedisConnectionFactory") RedisConnectionFactory connectionFactory
+    ) {
+        return new StringRedisTemplate(connectionFactory);
     }
 }
