@@ -1,27 +1,35 @@
-name: spring-boot-starter-template-local
+name: newspeaking-be-api-local
 
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: spring-template-postgres
+    container_name: newspeaking-database
     ports:
       - "5432:5432"
     environment:
-      POSTGRES_DB: template
-      POSTGRES_USER: mydatabase
-      POSTGRES_PASSWORD: mydatabase
+      POSTGRES_DB: newspeaking
+      POSTGRES_USER: newspeaking
+      POSTGRES_PASSWORD: newspeaking
     volumes:
       - ./.data/postgres:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U mydatabase -d template"]
+      test: ["CMD-SHELL", "pg_isready -U newspeaking -d newspeaking"]
       interval: 5s
       timeout: 3s
       retries: 10
 
-  redis:
+  redis-refresh:
     image: redis:7-alpine
-    container_name: spring-template-redis
+    container_name: newspeaking-redis-refresh-token-store
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     volumes:
-      - ./.data/redis:/data
+      - ./.data/redis-refresh:/data
+
+  redis-queue:
+    image: redis:7-alpine
+    container_name: newspeaking-redis-judge-queue
+    ports:
+      - "127.0.0.1:6380:6379"
+    volumes:
+      - ./.data/redis/redis-queue:/data
