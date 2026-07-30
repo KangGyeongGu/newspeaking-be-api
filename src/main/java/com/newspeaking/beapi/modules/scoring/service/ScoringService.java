@@ -4,10 +4,10 @@ import com.newspeaking.beapi.common.exception.BusinessException;
 import com.newspeaking.beapi.modules.scoring.client.AiScoreResponse;
 import com.newspeaking.beapi.modules.scoring.client.AiScoringClient;
 import com.newspeaking.beapi.modules.scoring.domain.LearningHistory;
-import com.newspeaking.beapi.modules.scoring.domain.ScoringStatus;
 import com.newspeaking.beapi.modules.scoring.exception.ScoringErrorCode;
+import com.newspeaking.beapi.modules.scoring.queue.ScoringJob;
 import com.newspeaking.beapi.modules.scoring.repository.LearningHistoryRepository;
-import com.newspeaking.beapi.modules.scoring.web.request.SubmitScoreRequest;
+import com.newspeaking.beapi.modules.scoring.storage.AudioStorage;
 import com.newspeaking.beapi.modules.scoring.web.response.ScoringResultResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -22,26 +22,29 @@ public class ScoringService {
     private final AiScoringClient aiScoringClient;
     private final LearningHistoryRepository learningHistoryRepository;
     private final ScoringResultWriter scoringResultWriter;
+    private final AudioStorage audioStorage;
 
     @Transactional
-    public Long createPending(SubmitScoreRequest request, Long memberId) {
-        LearningHistory history = LearningHistory.pending(memberId, request);
+    public Long createPending(String newsCategory, Long memberId) {
+        LearningHistory history = LearningHistory.pending(memberId, newsCategory);
         learningHistoryRepository.save(history);
         return history.getId();
     }
 
-    public void complete(Long learnHistoryId, SubmitScoreRequest request) {
-        ScoringStatus status = learningHistoryRepository.findById(learnHistoryId)
-                .map(LearningHistory::getStatus)
-                .orElse(null);
+    public void complete(ScoringJob job) {
+        boolean processable = learningHistoryRepository.findById(job.learnHistoryId())
+                .filter(LearningHistory::isPending)
+                .isPresent();
 
-        if (status != ScoringStatus.PENDING) {
-            log.info("[SCORING] 재처리 건너뜀. learnHistoryId={} status={}", learnHistoryId, status);
+        if (!processable) {
+            log.info("[SCORING] 재처리 건너뜀 learnHistoryId={}", job.learnHistoryId());
             return;
         }
 
-        AiScoreResponse ai = aiScoringClient.evaluate(request);
-        scoringResultWriter.persist(learnHistoryId, ai);
+        byte[] audio = audioStorage.download(job.audioKey());
+        AiScoreResponse ai = aiScoringClient.evaluate(audio, audioStorage.filenameOf(job.audioKey()), job.words(), job.keyword());
+        String storedKey = archiveOrKeep(job.audioKey());
+        scoringResultWriter.persist(job.learnHistoryId(), ai, storedKey, job.words());
     }
 
     @Transactional
@@ -54,6 +57,15 @@ public class ScoringService {
         LearningHistory history = learningHistoryRepository.findById(learnHistoryId)
                 .filter(h -> h.getMemberId().equals(memberId))
                 .orElseThrow(() -> new BusinessException(ScoringErrorCode.RESULT_NOT_FOUND));
-        return ScoringResultResponse.from(history);
+        return new ScoringResultResponse(history.getId(), history.getStatus().name(), history.getResultJson());
+    }
+
+    private String archiveOrKeep(String audioKey) {
+        try {
+            return audioStorage.archive(audioKey);
+        } catch (Exception ex) {
+            log.warn("[SCORING] 오디오 아카이브 실패, 원본 유지 audioKey={}: {}", audioKey, ex.toString());
+            return audioKey;
+        }
     }
 }
