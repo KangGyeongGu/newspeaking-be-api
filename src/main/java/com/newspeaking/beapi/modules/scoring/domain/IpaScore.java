@@ -62,38 +62,37 @@ public class IpaScore extends BaseTimeEntity {
     @Column(name = "z_score")  private Double zScore;
     @Column(name = "zh_score") private Double zhScore;
 
-    public static IpaScore of(Long learningHistoryId, Map<String, Double> phonemes) {
+    public static IpaScore of(Long learningHistoryId, Map<IpaCode, Double> averages) {
         IpaScore score = new IpaScore();
         score.learningHistoryId = learningHistoryId;
-        if (phonemes != null) {
-            phonemes.forEach(score::assign);
+        if (averages != null) {
+            averages.forEach(score::assign);
         }
         return score;
     }
 
-    private void assign(String code, Double value) {
+    private void assign(IpaCode code, Double value) {
         switch (code) {
-            case "aa" -> aaScore = value;   case "ae" -> aeScore = value;
-            case "ah" -> ahScore = value;   case "ao" -> aoScore = value;
-            case "aw" -> awScore = value;   case "ay" -> ayScore = value;
-            case "b"  -> bScore = value;    case "ch" -> chScore = value;
-            case "d"  -> dScore = value;    case "dh" -> dhScore = value;
-            case "eh" -> ehScore = value;   case "er" -> erScore = value;
-            case "ey" -> eyScore = value;   case "f"  -> fScore = value;
-            case "g"  -> gScore = value;    case "hh" -> hhScore = value;
-            case "ih" -> ihScore = value;   case "iy" -> iyScore = value;
-            case "jh" -> jhScore = value;   case "k"  -> kScore = value;
-            case "l"  -> lScore = value;    case "m"  -> mScore = value;
-            case "n"  -> nScore = value;    case "ng" -> ngScore = value;
-            case "ow" -> owScore = value;   case "oy" -> oyScore = value;
-            case "p"  -> pScore = value;    case "r"  -> rScore = value;
-            case "s"  -> sScore = value;    case "sh" -> shScore = value;
-            case "t"  -> tScore = value;    case "th" -> thScore = value;
-            case "uh" -> uhScore = value;   case "uw" -> uwScore = value;
-            case "v"  -> vScore = value;    case "w"  -> wScore = value;
-            case "y"  -> yScore = value;    case "z"  -> zScore = value;
-            case "zh" -> zhScore = value;
-            default -> {  }
+            case AA -> aaScore = value;   case AE -> aeScore = value;
+            case AH -> ahScore = value;   case AO -> aoScore = value;
+            case AW -> awScore = value;   case AY -> ayScore = value;
+            case B  -> bScore = value;    case CH -> chScore = value;
+            case D  -> dScore = value;    case DH -> dhScore = value;
+            case EH -> ehScore = value;   case ER -> erScore = value;
+            case EY -> eyScore = value;   case F  -> fScore = value;
+            case G  -> gScore = value;    case HH -> hhScore = value;
+            case IH -> ihScore = value;   case IY -> iyScore = value;
+            case JH -> jhScore = value;   case K  -> kScore = value;
+            case L  -> lScore = value;    case M  -> mScore = value;
+            case N  -> nScore = value;    case NG -> ngScore = value;
+            case OW -> owScore = value;   case OY -> oyScore = value;
+            case P  -> pScore = value;    case R  -> rScore = value;
+            case S  -> sScore = value;    case SH -> shScore = value;
+            case T  -> tScore = value;    case TH -> thScore = value;
+            case UH -> uhScore = value;   case UW -> uwScore = value;
+            case V  -> vScore = value;    case W  -> wScore = value;
+            case Y  -> yScore = value;    case Z  -> zScore = value;
+            case ZH -> zhScore = value;
         }
     }
 }
