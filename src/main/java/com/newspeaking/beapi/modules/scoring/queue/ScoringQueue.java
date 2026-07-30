@@ -1,12 +1,12 @@
 package com.newspeaking.beapi.modules.scoring.queue;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.newspeaking.beapi.config.QueueRedis;
 import com.newspeaking.beapi.modules.scoring.config.ScoringQueueProperties;
 import com.newspeaking.beapi.modules.scoring.service.ScoringService;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.data.redis.connection.RedisConnection;
 import org.springframework.data.redis.connection.stream.*;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -28,7 +28,7 @@ public class ScoringQueue {
     private static final Duration BLOCK = Duration.ofSeconds(2);
     private static final Duration SHUTDOWN_WAIT = Duration.ofSeconds(5);
 
-    private final StringRedisTemplate redisTemplate;
+    private final StringRedisTemplate stringRedisTemplate;
     private final ObjectMapper objectMapper;
     private final ScoringService scoringService;
 
@@ -40,12 +40,12 @@ public class ScoringQueue {
     private final String instanceId = resolveInstanceId();
 
     public ScoringQueue(
-            @Qualifier("queueStringRedisTemplate") StringRedisTemplate stringRedisTemplate,
+            @QueueRedis StringRedisTemplate stringRedisTemplate,
             ObjectMapper objectMapper,
             ScoringService scoringService,
             ScoringQueueProperties properties
     ) {
-        this.redisTemplate = stringRedisTemplate;
+        this.stringRedisTemplate = stringRedisTemplate;
         this.objectMapper = objectMapper;
         this.scoringService = scoringService;
         this.workerCount = properties.workers();
@@ -61,7 +61,7 @@ public class ScoringQueue {
     public void enqueue(ScoringJob job) {
         try {
             String json = objectMapper.writeValueAsString(job);
-            redisTemplate.opsForStream().add(KEY, Map.of(FIELD, json));
+            stringRedisTemplate.opsForStream().add(KEY, Map.of(FIELD, json));
         } catch (Exception ex) {
             throw new IllegalStateException("채점 작업 큐 적재 실패", ex);
         }
@@ -114,7 +114,7 @@ public class ScoringQueue {
      * */
     private void ensureGroup() {
         try {
-            redisTemplate.execute((RedisConnection connection) -> {
+            stringRedisTemplate.execute((RedisConnection connection) -> {
                 connection.streamCommands().xGroupCreate(KEY.getBytes(), GROUP, ReadOffset.from("0"), true);
                 return null;
             });
@@ -133,7 +133,7 @@ public class ScoringQueue {
     private void consumeLoop(String consumer) {
         while (running) {
             try {
-                List<MapRecord<String, Object, Object>> records = redisTemplate.opsForStream().read(
+                List<MapRecord<String, Object, Object>> records = stringRedisTemplate.opsForStream().read(
                         Consumer.from(GROUP, consumer),
                         StreamReadOptions.empty().count(1).block(BLOCK),
                         StreamOffset.create(KEY, ReadOffset.lastConsumed()));
@@ -165,8 +165,8 @@ public class ScoringQueue {
         try {
             ScoringJob job = parseJob(record);
             scoringService.complete(job);
-            redisTemplate.opsForStream().acknowledge(KEY, GROUP, record.getId());
-            redisTemplate.opsForStream().delete(KEY, record.getId());
+            stringRedisTemplate.opsForStream().acknowledge(KEY, GROUP, record.getId());
+            stringRedisTemplate.opsForStream().delete(KEY, record.getId());
             log.info("[SCORING][QUEUE] 완료 learnHistoryId={} id={}", job.learnHistoryId(), record.getId());
         } catch (Exception ex) {
             log.error("[SCORING][QUEUE] 처리 실패 id={}", record.getId(), ex);

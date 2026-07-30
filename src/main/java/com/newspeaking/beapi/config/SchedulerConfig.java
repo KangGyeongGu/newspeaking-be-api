@@ -16,7 +16,7 @@ public class SchedulerConfig {
 
     @Bean
     public LockProvider lockProvider(
-            @Qualifier("queueRedisConnectionFactory")RedisConnectionFactory connectionFactory
+            @QueueRedis RedisConnectionFactory connectionFactory
     ) {
         return new RedisLockProvider(connectionFactory, "newspeaking");
     }

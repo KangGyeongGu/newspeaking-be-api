@@ -1,5 +1,6 @@
 package com.newspeaking.beapi.modules.auth.token.store;
 
+import com.newspeaking.beapi.config.RefreshTokenRedis;
 import com.newspeaking.beapi.modules.auth.token.RefreshTokenHasher;
 import com.newspeaking.beapi.modules.auth.token.RefreshTokenStore;
 import lombok.RequiredArgsConstructor;
@@ -26,6 +27,7 @@ public class RedisRefreshTokenStore implements RefreshTokenStore {
     private static final String MEMBER_KEY_PREFIX = "refresh:member:";
     private static final String USED_KEY_PREFIX = "refresh:used:";
 
+    @RefreshTokenRedis
     private final StringRedisTemplate stringRedisTemplate;
 
     @Override

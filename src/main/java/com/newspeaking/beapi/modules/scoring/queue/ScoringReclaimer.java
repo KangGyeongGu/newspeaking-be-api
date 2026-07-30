@@ -1,5 +1,6 @@
 package com.newspeaking.beapi.modules.scoring.queue;
 
+import com.newspeaking.beapi.config.QueueRedis;
 import com.newspeaking.beapi.modules.scoring.config.ScoringQueueProperties;
 import com.newspeaking.beapi.modules.scoring.service.ScoringService;
 import lombok.extern.slf4j.Slf4j;
@@ -38,7 +39,7 @@ public class ScoringReclaimer {
      * @param queue          레코드 처리·역직렬화·인스턴스 식별을 공유하는 큐
      * @param properties     재전달 한도·회수 유휴 시간·소비 활성화 설정
      */
-    public ScoringReclaimer(@Qualifier("queueStringRedisTemplate") StringRedisTemplate redis,
+    public ScoringReclaimer(@QueueRedis StringRedisTemplate redis,
                             ScoringService scoringService, ScoringQueue queue,
                             ScoringQueueProperties properties) {
         this.redis = redis;
