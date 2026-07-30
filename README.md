@@ -1,59 +1,32 @@
-# (AUTH) Spring Boot Starter Template
+# newspeaking-be-api Backup
 
-공통 응답·예외, 보안·JWT, 회원·인증 포함 Spring Boot 스타터
+최신 뉴스 기반 AI 프리토킹 연습 플랫폼 WAS Application
 
-</br>
+Origin Organization: [SSAFY-13th-2nd-semester-specialization](https://github.com/SSAFY-13th-2nd-semester-specialization)
 
-## Coverage
+## 기술 스택
 
-> [Wiki](https://github.com/KangGyeongGu/spring-boot-starter-template/wiki)
+- Java 21, Spring Boot 3.5.16, Gradle
+- Spring Data JPA, PostgreSQL, Flyway
+- Spring Security, JWT, OAuth2 
+- Redis (Streams, Lettuce), ShedLock
+- Resilience4j
+- AWS SDK, MinIO
 
-- **공통 인프라**
-- **보안 · JWT**
-- **WebSocket(STOMP)**
-- **회원 · 자사 인증**
-- **Refresh Token**
-- **소셜 로그인(OAuth2)**
-- **테스트 체계**
+## 구현 범위
 
-</br>
+### 비동기 채점
 
-## Stack
-- Spring Boot 3.5.16
-- Java 21
-- Gradle
-- PostgreSQL
-- Flyway
-- Spring Security 
-- JWT(jjwt 0.12)
-- Spring Data JPA
-- Spring Data Redis
-- WebSocket STOMP
+- 요청 접수 및 폴링 조회 계약
+- Redis Streams 컨슈머 그룹 작업 큐
 
-</br>
+### 오디오 처리
 
-## Configuration
+- 오브젝트 스토리지(S3)에 원본 보관
+- 채점 완료 후 아카이빙 처리
 
-전략에 따라 .env 주입 및 프로파일 토글 제어를 원칙으로 한다.
+### 신뢰성
 
-### toggles
-| 키 | 값 | 동작 |
-|---|---|---|
-| `AUTH_LOCAL_ENABLED` | `true` / `false` | 자사 로그인(아이디·비밀번호) API. **명시적으로 `true`** 여야 켜진다 |
-| `AUTH_SOCIAL_ENABLED` | `true` / `false` | 소셜 로그인(OAuth2) 전체. **명시적으로 `true`** 여야 켜진다 |
-| `WEBSOCKET_ENABLED` | `true` / `false` | WebSocket. **미설정 시 켜짐**, 끄려면 `false` |
-| `REFRESH_TOKEN_STORE` | `rdb` / `redis` | Refresh Token 저장소. 미설정 시 `rdb` |
-
-</br>
-
-### Social Provier
-`AUTH_SOCIAL_ENABLED=true` 인 경우, provider 자격증명은 **채운 것만 등록되고 빈 값은 자동 제외**된다. 
-
-쓰지 않는 provider 는 `client-id` 키를 비워두는 것을 원칙으로 한다.
-
-| provider | 키 |
-|---|---|
-| Google | `GOOGLE_CLIENT_ID` · `GOOGLE_CLIENT_SECRET` |
-| Kakao | `KAKAO_CLIENT_ID` · `KAKAO_CLIENT_SECRET` |
-| Naver | `NAVER_CLIENT_ID` · `NAVER_CLIENT_SECRET` |
-| GitHub | `GITHUB_CLIENT_ID` · `GITHUB_CLIENT_SECRET` |
+- PEL 잔류 메시지 회수·재전달
+- 한도 초과 시 DLQ 격리 후 FAILED 확정
+- AI 호출 내결함성 보장 (Retry · CircuitBreaker · fallback)
