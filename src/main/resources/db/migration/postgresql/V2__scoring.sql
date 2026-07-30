@@ -1,21 +1,18 @@
 CREATE TABLE learning_history (
-                                  learn_history_id          BIGSERIAL PRIMARY KEY,
-                                  status                    VARCHAR(20) NOT NULL,
-                                  ipa_score_id              BIGINT UNIQUE,
-                                  member_id                 BIGINT NOT NULL REFERENCES members (id),
-                                  category_similarity_score DOUBLE PRECISION,
-                                  grammar_score             DOUBLE PRECISION,
-                                  keyword_usage_score       DOUBLE PRECISION,
-                                  pronunciation_score       DOUBLE PRECISION,
-                                  keyword                   VARCHAR(255),
-                                  level                     VARCHAR(255),
-                                  news_category             VARCHAR(255),
-                                  reference_answer          TEXT,
-                                  response_text             TEXT,
-                                  words                     TEXT,
-                                  words_used                TEXT,
-                                  created_at                TIMESTAMP WITH TIME ZONE NOT NULL,
-                                  updated_at                TIMESTAMP WITH TIME ZONE NOT NULL
+                                  learn_history_id     BIGSERIAL PRIMARY KEY,
+                                  status               VARCHAR(20) NOT NULL,
+                                  ipa_score_id         BIGINT UNIQUE,
+                                  member_id            BIGINT NOT NULL REFERENCES members (id),
+                                  news_category        VARCHAR(255),
+                                  audio_object_key     VARCHAR(512),
+                                  overall_score        DOUBLE PRECISION,
+                                  pronunciation_score  DOUBLE PRECISION,
+                                  context_check_score  DOUBLE PRECISION,
+                                  grammar_score        DOUBLE PRECISION,
+                                  keyword_usage_score  DOUBLE PRECISION,
+                                  result_json          TEXT,
+                                  created_at           TIMESTAMP WITH TIME ZONE NOT NULL,
+                                  updated_at           TIMESTAMP WITH TIME ZONE NOT NULL
 );
 
 CREATE TABLE ipa_score (
@@ -64,8 +61,18 @@ CREATE TABLE ipa_score (
                            updated_at          TIMESTAMP WITH TIME ZONE NOT NULL
 );
 
+CREATE TABLE word_evaluation (
+                                 word_evaluation_id  BIGSERIAL PRIMARY KEY,
+                                 learning_history_id BIGINT NOT NULL REFERENCES learning_history (learn_history_id),
+                                 word                VARCHAR(255) NOT NULL,
+                                 score               DOUBLE PRECISION,
+                                 created_at          TIMESTAMP WITH TIME ZONE NOT NULL,
+                                 updated_at          TIMESTAMP WITH TIME ZONE NOT NULL
+);
+
 ALTER TABLE learning_history
     ADD CONSTRAINT fk_learning_history_ipa_score
         FOREIGN KEY (ipa_score_id) REFERENCES ipa_score (ipa_score_id);
 
 CREATE INDEX idx_learning_history_member ON learning_history (member_id);
+CREATE INDEX idx_word_evaluation_history ON word_evaluation (learning_history_id);

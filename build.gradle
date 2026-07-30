@@ -26,8 +26,16 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-websocket'
     implementation 'org.springframework.boot:spring-boot-starter-data-redis'
 
+    /** circuitBreaker */
     implementation 'io.github.resilience4j:resilience4j-spring-boot3:2.2.0'
     implementation 'org.springframework.boot:spring-boot-starter-aop'
+
+    /** ShedLock */
+    implementation 'net.javacrumbs.shedlock:shedlock-spring:5.16.0'
+    implementation 'net.javacrumbs.shedlock:shedlock-provider-redis-spring:5.16.0'
+
+    /** Object Storage */
+    implementation 'software.amazon.awssdk:s3:2.29.45'
 
     /** DB Migration */
     implementation 'org.flywaydb:flyway-core'
