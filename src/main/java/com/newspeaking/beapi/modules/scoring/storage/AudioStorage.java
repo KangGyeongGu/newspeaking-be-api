@@ -54,13 +54,24 @@ public class AudioStorage {
         return s3Client.getObjectAsBytes(GetObjectRequest.builder().bucket(bucket).key(key).build()).asByteArray();
     }
 
-    public void archive(String key) {
-        String archivedKey = keyPrefix + "/processed/" + key.substring(key.lastIndexOf('/') + 1);
+    public String archive(String key) {
+        String destination = processedKey(key);
+
         s3Client.copyObject(CopyObjectRequest.builder()
                 .sourceBucket(bucket).sourceKey(key)
-                .destinationBucket(bucket).destinationKey(archivedKey)
+                .destinationBucket(bucket).destinationKey(destination)
                 .build());
         s3Client.deleteObject(DeleteObjectRequest.builder().bucket(bucket).key(key).build());
+
+        return destination;
+    }
+
+    public String filenameOf(String key) {
+        return key.substring(key.lastIndexOf('/') + 1);
+    }
+
+    private String processedKey(String key) {
+        return keyPrefix + "/processed/" + filenameOf(key);
     }
 
     private String buildKey(Long learnHistoryId, String originalFilename) {
