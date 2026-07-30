@@ -3,9 +3,9 @@ package com.newspeaking.beapi.modules.scoring.queue;
 import com.newspeaking.beapi.config.QueueRedis;
 import com.newspeaking.beapi.modules.scoring.config.ScoringQueueProperties;
 import com.newspeaking.beapi.modules.scoring.service.ScoringService;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.data.domain.Range;
 import org.springframework.data.redis.connection.stream.MapRecord;
 import org.springframework.data.redis.connection.stream.PendingMessage;
@@ -21,49 +21,28 @@ import java.util.concurrent.TimeUnit;
 
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class ScoringReclaimer {
 
     private static final String DLQ = "scoring:jobs:dlq";
 
-    private final StringRedisTemplate redis;
+    @QueueRedis private final StringRedisTemplate redis;
     private final ScoringService scoringService;
     private final ScoringQueue queue;
-
-    private final int maxDelivery;
-    private final long reclaimIdleMs;
-    private final boolean consumerEnabled;
+    private final ScoringQueueProperties properties;
 
     /**
-     * @param redis          큐 전용 Redis 템플릿
-     * @param scoringService 이력을 FAILED 로 확정할 때 쓰는 서비스
-     * @param queue          레코드 처리·역직렬화·인스턴스 식별을 공유하는 큐
-     * @param properties     재전달 한도·회수 유휴 시간·소비 활성화 설정
-     */
-    public ScoringReclaimer(@QueueRedis StringRedisTemplate redis,
-                            ScoringService scoringService, ScoringQueue queue,
-                            ScoringQueueProperties properties) {
-        this.redis = redis;
-        this.scoringService = scoringService;
-        this.queue = queue;
-        this.maxDelivery = properties.maxDelivery();
-        this.reclaimIdleMs = properties.reclaimIdleMs();
-        this.consumerEnabled = properties.consumerEnabled();
-    }
-
-    /**
-     * 미확인 메시지 회수 스케줄러. 10초 주기로 실행되며, {@code @SchedulerLock} 으로
-     * 다중 인스턴스에서도 한 순간 하나만 회수를 수행한다. producer 전용이면 건너뛴다.
+     * 미확인 메시지 회수 스케줄러
      */
     @Scheduled(fixedDelay = 10, timeUnit = TimeUnit.SECONDS)
     @SchedulerLock(name = "scoringReclaimer", lockAtMostFor = "PT30S", lockAtLeastFor = "PT1S")
     public void reclaim() {
-        if (!consumerEnabled) {
-            return;
-        }
+        if (!properties.consumerEnabled()) return;
+
         try {
             reclaimStuck();
         } catch (Exception e) {
-            log.error("[Scoring][queue] 회수 오류", e);
+            log.error("[SCORING][QUEUE] 회수 오류", e);
         }
     }
 
@@ -74,11 +53,10 @@ public class ScoringReclaimer {
     private void reclaimStuck() {
         PendingMessages pending = redis.opsForStream().pending(ScoringQueue.KEY, ScoringQueue.GROUP, Range.unbounded(), 100L);
         for (PendingMessage pm : pending) {
-            if (pm.getElapsedTimeSinceLastDelivery().toMillis() < reclaimIdleMs) {
-                continue;
-            }
+            if (pm.getElapsedTimeSinceLastDelivery().toMillis() < properties.reclaimIdleMs()) continue;
+
             RecordId id = pm.getId();
-            if (pm.getTotalDeliveryCount() > maxDelivery) {
+            if (pm.getTotalDeliveryCount() > properties.maxDelivery()) {
                 moveToDlq(id);
             } else {
                 reclaimAndProcess(id);
@@ -93,7 +71,7 @@ public class ScoringReclaimer {
      */
     private void reclaimAndProcess(RecordId id) {
         List<MapRecord<String, Object, Object>> claimed = redis.opsForStream().claim(
-                ScoringQueue.KEY, ScoringQueue.GROUP, "reclaimer-" + queue.instanceId(), Duration.ofMillis(reclaimIdleMs), id);
+                ScoringQueue.KEY, ScoringQueue.GROUP, "reclaimer-" + queue.instanceId(), Duration.ofMillis(properties.reclaimIdleMs()), id);
         claimed.forEach(queue::process);
     }
 
@@ -112,13 +90,13 @@ public class ScoringReclaimer {
             try {
                 learnHistoryId = queue.parseJob(record).learnHistoryId();
             } catch (Exception e) {
-                log.error("[Scoring][queue] DLQ 대상 파싱 불가 id={}", id, e);
+                log.error("[SCORING][QUEUE] DLQ 대상 파싱 불가 id={}", id, e);
             }
             if (learnHistoryId != null) {
                 try {
                     scoringService.fail(learnHistoryId);
                 } catch (Exception e) {
-                    log.error("[Scoring][queue] 이력 FAILED 반영 실패 — 다음 주기에 재시도 id={}", id, e);
+                    log.error("[SCORING][QUEUE] 이력 FAILED 반영 실패 — 다음 주기에 재시도 id={}", id, e);
                     return;
                 }
             }
@@ -126,6 +104,6 @@ public class ScoringReclaimer {
         }
         redis.opsForStream().acknowledge(ScoringQueue.KEY, ScoringQueue.GROUP, id);
         redis.opsForStream().delete(ScoringQueue.KEY, id);
-        log.warn("[Scoring][queue] 재전달 {}회 초과 → DLQ 이동 id={}", maxDelivery, id);
+        log.warn("[SCORING][QUEUE] 재전달 {}회 초과 → DLQ 이동 id={}", properties.maxDelivery(), id);
     }
 }

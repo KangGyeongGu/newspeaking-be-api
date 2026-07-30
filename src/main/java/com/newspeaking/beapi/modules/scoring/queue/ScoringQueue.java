@@ -6,6 +6,7 @@ import com.newspeaking.beapi.modules.scoring.config.ScoringQueueProperties;
 import com.newspeaking.beapi.modules.scoring.service.ScoringService;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.connection.RedisConnection;
 import org.springframework.data.redis.connection.stream.*;
@@ -20,6 +21,7 @@ import java.util.UUID;
 
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class ScoringQueue {
 
     static final String KEY = "scoring:jobs";
@@ -28,29 +30,14 @@ public class ScoringQueue {
     private static final Duration BLOCK = Duration.ofSeconds(2);
     private static final Duration SHUTDOWN_WAIT = Duration.ofSeconds(5);
 
-    private final StringRedisTemplate stringRedisTemplate;
+    @QueueRedis private final StringRedisTemplate stringRedisTemplate;
     private final ObjectMapper objectMapper;
     private final ScoringService scoringService;
-
-    private final int workerCount;
-    private final boolean consumerEnabled;
+    private final ScoringQueueProperties properties;
 
     private volatile boolean running;
     private final List<Thread> threads = new ArrayList<>();
     private final String instanceId = resolveInstanceId();
-
-    public ScoringQueue(
-            @QueueRedis StringRedisTemplate stringRedisTemplate,
-            ObjectMapper objectMapper,
-            ScoringService scoringService,
-            ScoringQueueProperties properties
-    ) {
-        this.stringRedisTemplate = stringRedisTemplate;
-        this.objectMapper = objectMapper;
-        this.scoringService = scoringService;
-        this.workerCount = properties.workers();
-        this.consumerEnabled = properties.consumerEnabled();
-    }
 
     /**
      * 채점 작업을 스트림에 적재한다.
@@ -73,14 +60,14 @@ public class ScoringQueue {
      * */
     @PostConstruct
     void start() {
-        if (!consumerEnabled) {
+        if (!properties.consumerEnabled()) {
             log.info("[SCORING][QUEUE] consumer-enabled=false -> producer 전용(컨슈머 미기동)");
             return;
         }
 
         ensureGroup();
         running = true;
-        for (int i = 0; i < workerCount; i++) {
+        for (int i = 0; i < properties.workers(); i++) {
             String consumer = "worker-" + instanceId + "-" + i;
             Thread thread = new Thread(() -> consumeLoop(consumer), "scoring-queue-" + consumer);
             thread.setDaemon(true);
@@ -88,7 +75,7 @@ public class ScoringQueue {
             threads.add(thread);
         }
 
-        log.info("[SCORING][QUEUE] 컨슈머 {}개 시작 instance={} stream={} group={}", workerCount, instanceId, KEY, GROUP);
+        log.info("[SCORING][QUEUE] 컨슈머 {}개 시작 instance={} stream={} group={}", properties.workers(), instanceId, KEY, GROUP);
     }
 
     /**
