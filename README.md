@@ -9,7 +9,7 @@ Origin Organization: [SSAFY-13th-2nd-semester-specialization](https://github.com
 - Java 21, Spring Boot 3.5.16, Gradle
 - Spring Data JPA, PostgreSQL, Flyway
 - Spring Security, JWT, OAuth2 
-- Redis (Streams, Lettuce), ShedLock
+- Redis, ShedLock
 - Resilience4j
 - AWS SDK, MinIO
 
@@ -17,8 +17,8 @@ Origin Organization: [SSAFY-13th-2nd-semester-specialization](https://github.com
 
 ### 비동기 채점
 
+- Redis Streams 채점 대기 큐
 - 요청 접수 및 폴링 조회 계약
-- Redis Streams 컨슈머 그룹 작업 큐
 
 ### 오디오 처리
 
