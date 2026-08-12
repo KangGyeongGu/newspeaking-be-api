@@ -4,6 +4,7 @@ import com.newspeaking.beapi.common.exception.BusinessException;
 import com.newspeaking.beapi.modules.scoring.client.AiScoreResponse;
 import com.newspeaking.beapi.modules.scoring.client.AiScoringClient;
 import com.newspeaking.beapi.modules.scoring.domain.LearningHistory;
+import com.newspeaking.beapi.modules.scoring.event.ScoringCompletedEvent;
 import com.newspeaking.beapi.modules.scoring.exception.ScoringErrorCode;
 import com.newspeaking.beapi.modules.scoring.queue.ScoringJob;
 import com.newspeaking.beapi.modules.scoring.repository.LearningHistoryRepository;
@@ -11,6 +12,7 @@ import com.newspeaking.beapi.modules.scoring.storage.AudioStorage;
 import com.newspeaking.beapi.modules.scoring.web.response.ScoringResultResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,6 +25,7 @@ public class ScoringService {
     private final LearningHistoryRepository learningHistoryRepository;
     private final ScoringResultWriter scoringResultWriter;
     private final AudioStorage audioStorage;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
     public Long createPending(String newsCategory, Long memberId) {
@@ -49,7 +52,10 @@ public class ScoringService {
 
     @Transactional
     public void fail(Long learnHistoryId) {
-        learningHistoryRepository.findById(learnHistoryId).ifPresent(LearningHistory::fail);
+        learningHistoryRepository.findById(learnHistoryId).ifPresent(history -> {
+            history.fail();
+            eventPublisher.publishEvent(new ScoringCompletedEvent(learnHistoryId));
+        });
     }
 
     @Transactional(readOnly = true)

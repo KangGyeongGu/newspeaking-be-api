@@ -3,10 +3,12 @@ package com.newspeaking.beapi.modules.scoring.service;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.newspeaking.beapi.modules.scoring.client.AiScoreResponse;
 import com.newspeaking.beapi.modules.scoring.domain.*;
+import com.newspeaking.beapi.modules.scoring.event.ScoringCompletedEvent;
 import com.newspeaking.beapi.modules.scoring.repository.IpaScoreRepository;
 import com.newspeaking.beapi.modules.scoring.repository.LearningHistoryRepository;
 import com.newspeaking.beapi.modules.scoring.repository.WordEvaluationRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,6 +22,7 @@ public class ScoringResultWriter {
     private final IpaScoreRepository ipaScoreRepository;
     private final WordEvaluationRepository wordEvaluationRepository;
     private final ObjectMapper objectMapper;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
     public void persist(Long learnHistoryId, AiScoreResponse ai, String audioKey, List<String> words) {
@@ -33,6 +36,8 @@ public class ScoringResultWriter {
         history.linkIpaScore(ipaScore.getId());
 
         saveWordEvaluation(history.getId(), ai.wordAnalysis(), words);
+
+        eventPublisher.publishEvent(new ScoringCompletedEvent(history.getId()));
     }
 
     private String serialize(AiScoreResponse ai) {
