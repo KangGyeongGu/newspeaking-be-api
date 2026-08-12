@@ -18,7 +18,7 @@ Origin Organization: [SSAFY-13th-2nd-semester-specialization](https://github.com
 ### 비동기 채점
 
 - Redis Streams 채점 대기 큐
-- 요청 접수 및 폴링 조회 계약
+- 요청 접수 및 롱 폴링 조회
 
 ### 오디오 처리
 
@@ -29,4 +29,4 @@ Origin Organization: [SSAFY-13th-2nd-semester-specialization](https://github.com
 
 - PEL 잔류 메시지 회수·재전달
 - 한도 초과 시 DLQ 격리 후 FAILED 확정
-- AI 호출 내결함성 보장 (Retry · CircuitBreaker · fallback)
+- AI 호출 내결함성 추가 (Retry · CircuitBreaker · fallback)
